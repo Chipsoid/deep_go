@@ -12,79 +12,96 @@ type Option func(*GamePerson)
 
 func WithName(name string) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		copy(person.name[:], name)
 	}
 }
 
 func WithCoordinates(x, y, z int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		person.x = int32(x)
+		person.y = int32(y)
+		person.z = int32(z)
 	}
 }
 
 func WithGold(gold int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		person.gold = int32(gold)
 	}
 }
 
 func WithMana(mana int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Устанавливаем mana в биты 0-9 (первые 10 бит)
+		// Очищаем биты 0-9 и устанавливаем новое значение
+		manaValue := uint32(mana & 0x3FF) // 10 бит максимум
+		// Преобразуем в 3 байта
+		person.manaHealth[0] = byte(manaValue & 0xFF)
+		person.manaHealth[1] = (person.manaHealth[1] & 0xFC) | byte((manaValue>>8)&0x03)
 	}
 }
 
 func WithHealth(health int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Устанавливаем health в биты 10-19 (следующие 10 бит)
+		// Очищаем биты 10-19 и устанавливаем новое значение
+		healthValue := uint32(health & 0x3FF) // 10 бит максимум
+		// Преобразуем в 3 байта, начиная с бита 10
+		person.manaHealth[1] = (person.manaHealth[1] & 0x03) | byte((healthValue<<2)&0xFC)
+		person.manaHealth[2] = byte((healthValue >> 6) & 0x0F)
 	}
 }
 
 func WithRespect(respect int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Очищаем биты 0-3 и устанавливаем новое значение respect
+		person.attributes = (person.attributes &^ 0xF) | uint8(respect&0xF)
 	}
 }
 
 func WithStrength(strength int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Очищаем биты 4-7 и устанавливаем новое значение strength
+		person.attributes = (person.attributes &^ (0xF << 4)) | (uint8(strength&0xF) << 4)
 	}
 }
 
 func WithExperience(experience int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Очищаем биты 0-3 и устанавливаем новое значение experience
+		person.stats = (person.stats &^ 0xF) | uint8(experience&0xF)
 	}
 }
 
 func WithLevel(level int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Очищаем биты 4-7 и устанавливаем новое значение level
+		person.stats = (person.stats &^ (0xF << 4)) | (uint8(level&0xF) << 4)
 	}
 }
 
 func WithHouse() func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		person.flags |= 1 << 2 // бит 2 для дома
 	}
 }
 
 func WithGun() func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		person.flags |= 1 << 3 // бит 3 для оружия
 	}
 }
 
 func WithFamily() func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		person.flags |= 1 << 4 // бит 4 для семьи
 	}
 }
 
 func WithType(personType int) func(*GamePerson) {
 	return func(person *GamePerson) {
-		// need to implement
+		// Очищаем биты 0-1 и устанавливаем новый тип
+		person.flags = (person.flags &^ 0x3) | uint8(personType&0x3)
 	}
 }
 
@@ -95,87 +112,92 @@ const (
 )
 
 type GamePerson struct {
-	// need to implement
+	x          int32    // 4 байта - координата X
+	y          int32    // 4 байта - координата Y
+	z          int32    // 4 байта - координата Z
+	gold       int32    // 4 байта - золото
+	name       [42]byte // 42 байта - имя пользователя
+	manaHealth [3]byte  // 3 байта - mana (биты 0-9) + health (биты 10-19)
+	attributes uint8    // 1 байт - respect (4 бита) + strength (4 бита)
+	stats      uint8    // 1 байт - experience (4 бита) + level (4 бита)
+	flags      uint8    // 1 байт - флаги (дом, оружие, семья, тип игрока)
 }
 
 func NewGamePerson(options ...Option) GamePerson {
-	// need to implement
-	return GamePerson{}
+	person := GamePerson{}
+	for _, option := range options {
+		option(&person)
+	}
+	return person
 }
 
 func (p *GamePerson) Name() string {
-	// need to implement
-	return ""
+	// Находим длину строки (до первого нулевого байта)
+	length := 0
+	for i := 0; i < len(p.name) && p.name[i] != 0; i++ {
+		length++
+	}
+	return string(p.name[:length])
 }
 
 func (p *GamePerson) X() int {
-	// need to implement
-	return 0
+	return int(p.x)
 }
 
 func (p *GamePerson) Y() int {
-	// need to implement
-	return 0
+	return int(p.y)
 }
 
 func (p *GamePerson) Z() int {
-	// need to implement
-	return 0
+	return int(p.z)
 }
 
 func (p *GamePerson) Gold() int {
-	// need to implement
-	return 0
+	return int(p.gold)
 }
 
 func (p *GamePerson) Mana() int {
-	// need to implement
-	return 0
+	// Читаем mana из битов 0-9
+	manaValue := uint32(p.manaHealth[0]) | (uint32(p.manaHealth[1]&0x03) << 8)
+	return int(manaValue)
 }
 
 func (p *GamePerson) Health() int {
-	// need to implement
-	return 0
+	// Читаем health из битов 10-19
+	healthValue := uint32((p.manaHealth[1]&0xFC)>>2) | (uint32(p.manaHealth[2]&0x0F) << 6)
+	return int(healthValue)
 }
 
 func (p *GamePerson) Respect() int {
-	// need to implement
-	return 0
+	return int(p.attributes & 0xF) // биты 0-3 для respect
 }
 
 func (p *GamePerson) Strength() int {
-	// need to implement
-	return 0
+	return int((p.attributes >> 4) & 0xF) // биты 4-7 для strength
 }
 
 func (p *GamePerson) Experience() int {
-	// need to implement
-	return 0
+	return int(p.stats & 0xF) // биты 0-3 для experience
 }
 
 func (p *GamePerson) Level() int {
-	// need to implement
-	return 0
+	return int((p.stats >> 4) & 0xF) // биты 4-7 для level
 }
 
 func (p *GamePerson) HasHouse() bool {
-	// need to implement
-	return false
+	return (p.flags & (1 << 2)) != 0
 }
 
 func (p *GamePerson) HasGun() bool {
-	// need to implement
-	return false
+	return (p.flags & (1 << 3)) != 0
 }
 
 func (p *GamePerson) HasFamilty() bool {
-	// need to implement
-	return false
+	return (p.flags & (1 << 4)) != 0
 }
 
 func (p *GamePerson) Type() int {
-	// need to implement
-	return 0
+	return int(p.flags & 0x3) // биты 0-1 для типа игрока
 }
 
 func TestGamePerson(t *testing.T) {
